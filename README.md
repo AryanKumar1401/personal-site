@@ -13,6 +13,7 @@ latest commit message, so write that message for visitors to read.
 - `404.html`: shown for wrong addresses
 - `style.css`: all the styling
 - `piano.js`: the playable piano in the intro
+- `daylight.js`: the window light that follows the sun (add `?hour=15` to see another time)
 - `build.sh`: fills in the "Last changed" line when the site goes live
 
 The font is [Figtree](fonts/LICENSE.txt), used under the SIL Open Font License.
