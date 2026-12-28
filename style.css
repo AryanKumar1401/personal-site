@@ -50,7 +50,10 @@ pre { margin: 16px 0; padding: 18px 20px; overflow-x: auto; background: #f3f4f5;
 .with-figure article { flex: 1 1 320px; }
 figure { flex: 1 1 240px; max-width: 340px; margin: 0 0 40px; }
 figure svg { display: block; width: 100%; height: auto; }
+.photo { flex: none; width: 240px; margin: 0; }
+.photo img { width: 100%; height: auto; }
 figcaption { margin-top: 8px; color: var(--quiet); font-size: 15px; }
+.photo figcaption { font-size: 13px; white-space: nowrap; }
 
 .links section { margin-bottom: 36px; }
 .links h2 { margin-bottom: 10px; font-size: 21px; line-height: 1.55; }
@@ -71,7 +74,7 @@ li { margin-bottom: 8px; }
 #piano .gap { fill: none; stroke: var(--red); stroke-width: 2; stroke-dasharray: 5 4; }
 
 @media (max-width: 640px) {
-  .intro img { order: -1; width: 180px; height: 240px; }
+  .photo { order: -1; width: 180px; }
 }
 @media (max-width: 480px) {
   nav { gap: 0 22px; }
