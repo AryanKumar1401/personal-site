@@ -1,5 +1,5 @@
 // Faint shadows of leaves in the top corner. They lean with the visitor's sun, move in a
-// made-up wind, and are gone at night. Brush
+// made-up wind, and grow fainter at night. Brush
 // past them and they rustle; flick them and a leaf comes loose. The visitor's place is guessed from their time
 // zone, so nothing is asked for or sent.
 // Add ?hour=15 to the address to see another time of day.
@@ -57,13 +57,13 @@
     return { height: height / rad, angle: angle / rad };
   }
 
-  let light = 0;
   function draw() {
     const { height, angle } = sun();
-    light = clamp(height / 8, 0, 1);
+    const light = clamp(height / 8, 0.6, 1); // fainter at night, as if by the moon
     tree.style.opacity = light;
+    corner.style.setProperty('--light', light);
     // The shadows lean away from the sun, and stretch when it is low.
-    tree.style.transform = `rotate(${(clamp(angle / 75, -1, 1) * 9).toFixed(1)}deg) scaleY(${clamp(1.25 - height / 160, 0.8, 1.2).toFixed(2)})`;
+    tree.style.transform = `rotate(${(Math.sin(angle * rad) * 9).toFixed(1)}deg) scaleY(${clamp(1.25 - height / 160, 0.8, 1.2).toFixed(2)})`;
   }
 
   // Wind strength from 0 to about 1: mostly a light breeze, with gusts that arrive
@@ -104,7 +104,7 @@
   const loose = [];
   let lastLoose = 0;
   function brush(x, y, vx, vy) {
-    if (!light || still.matches) return;
+    if (still.matches) return;
     const speed = Math.hypot(vx, vy), reach = 26 + 26 * scale;
     const touched = leaves.filter((leaf) => Math.hypot(leaf.x - x, leaf.y - y) < reach);
     for (const twig of new Set(touched.map((leaf) => leaf.twig))) {
@@ -192,7 +192,7 @@
   }
   // Only spend effort while the leaves can be seen.
   function check() {
-    const go = (seen || loose.length > 0) && light > 0 && !still.matches;
+    const go = (seen || loose.length > 0) && !still.matches;
     if (go && !frame) frame = requestAnimationFrame(loop);
     if (!go && frame) frame = cancelAnimationFrame(frame) || 0;
   }
