@@ -1,4 +1,4 @@
-// The piano in the intro: press a key, or drag across them.
+// The piano in the intro and on the 404 page: press a key, or drag across them.
 (() => {
   const piano = document.getElementById('piano');
   const Audio = window.AudioContext || window.webkitAudioContext;
@@ -42,7 +42,7 @@
   });
   // Phones only allow sound once a tap ends; a click with no pointer is the keyboard.
   piano.addEventListener('click', (e) => {
-    if (e.detail === 0) [0, 2, 4, 7].forEach((i, n) => setTimeout(play, n * 140, i));
+    if (e.detail === 0) [0, 2, 4, 7].filter((i) => i < keys.length).forEach((i, n) => setTimeout(play, n * 140, i));
     else if (e.pointerType !== 'mouse') play(keyAt(e));
   });
 })();

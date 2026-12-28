@@ -12,6 +12,7 @@ body { margin: 0; background: #fff; color: var(--ink); font: 18px/1.55 Figtree, 
 
 a { color: var(--red); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 a:hover { text-decoration-thickness: 2px; }
+::selection { background: #ffe45c; color: var(--ink); }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 
 nav { display: flex; flex-wrap: wrap; gap: 0 26px; font-size: 17px; padding-bottom: clamp(32px, 5vw, 60px); }
@@ -64,6 +65,10 @@ li { margin-bottom: 8px; }
 #piano .white { fill: #fff; stroke: var(--ink); }
 #piano .white.on { fill: var(--red); }
 #piano .black { fill: var(--ink); }
+#piano.large { display: block; width: 282px; max-width: 100%; margin: 32px 0; padding: 0; }
+#piano.large svg { position: static; display: block; height: auto; }
+#piano.large .white { stroke-width: 2; }
+#piano .gap { fill: none; stroke: var(--red); stroke-width: 2; stroke-dasharray: 5 4; }
 
 @media (max-width: 640px) {
   .intro img { order: -1; width: 180px; height: 240px; }

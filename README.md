@@ -10,6 +10,7 @@ latest commit message, so write that message for visitors to read.
 
 - `index.html`: about, work and projects
 - `links.html`: things I've found on the internet
+- `404.html`: shown for wrong addresses
 - `style.css`: all the styling
 - `piano.js`: the playable piano in the intro
 - `build.sh`: fills in the "Last changed" line when the site goes live
