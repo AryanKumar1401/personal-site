@@ -1,5 +1,6 @@
-// Faint shadows of leaves in the top corner, leaning with the real sun and gone at night.
-// The visitor's place is guessed from their time zone, so nothing is asked for or sent.
+// Faint shadows of leaves in the top corner. They lean with the visitor's sun, move with
+// the wind in Ithaca, and are gone at night. The visitor's place is guessed from their
+// time zone, so nothing is asked for or sent.
 // Add ?hour=15 to the address to see another time of day.
 (() => {
   // The same "random" numbers every time, so the tree never changes shape.
@@ -22,7 +23,8 @@
     return `<path d="${stem}" fill="none" stroke="currentColor" stroke-width="${(leaf * 0.07).toFixed(1)}"/>${leaves}`;
   }
 
-  const layer = (name, twigs) => `<svg class="${name}" viewBox="0 0 500 500"><g>${twigs.map((t) => twig(...t)).join('')}</g></svg>`;
+  // Each twig is its own picture, so it can swing from where it joins the tree.
+  const layer = (name, twigs) => twigs.map((t) => `<svg class="${name}" viewBox="0 0 500 500" style="transform-origin:${t[0] / 5}% ${t[1] / 5}%">${twig(...t)}</svg>`).join('');
   const corner = document.createElement('div');
   const tree = document.createElement('div');
   corner.id = 'leaves';
@@ -54,14 +56,67 @@
     return { height: height / rad, angle: angle / rad };
   }
 
+  let light = 0;
   function draw() {
     const { height, angle } = sun();
-    tree.style.opacity = clamp(height / 8, 0, 1);
+    light = clamp(height / 8, 0, 1);
+    tree.style.opacity = light;
     // The shadows lean away from the sun, and stretch when it is low.
     tree.style.transform = `rotate(${(clamp(angle / 75, -1, 1) * 9).toFixed(1)}deg) scaleY(${clamp(1.25 - height / 160, 0.8, 1.2).toFixed(2)})`;
   }
 
-  draw();
-  setInterval(draw, 60000);
-  document.addEventListener('visibilitychange', draw);
+  // A light breeze until the real wind arrives, in miles an hour and degrees.
+  let wind = { speed: 5, gust: 8, from: 270 };
+  const twigs = [...tree.children].map((el, i) => ({ el, phase: i * 1.7, give: 0.8 + (i * 0.37) % 0.6 }));
+
+  function sway(ms) {
+    const t = ms / 1000;
+    // Gusts come and go: slow waves that rarely peak together.
+    const rise = clamp(0.5 + 0.35 * Math.sin(t * 0.43) + 0.3 * Math.sin(t * 0.19 + 2) + 0.2 * Math.sin(t * 0.97 + 1), 0, 1) ** 1.6;
+    const push = clamp((wind.speed + (wind.gust - wind.speed) * rise) / 25, 0.06, 1.5);
+    const lean = clamp(Math.sin(wind.from * rad) * 1.4, -1, 1) * push * 4 * (0.4 + 0.6 * rise);
+    for (const { el, phase, give } of twigs) {
+      const swing = Math.sin(t * 0.9 + phase) * 0.7 + Math.sin(t * (1.7 + give) + phase * 2) * 0.3 + Math.sin(t * 5.3 * give + phase) * 0.16 * push;
+      el.style.transform = `rotate(${(give * (lean + swing * (0.35 + push * 3.2))).toFixed(3)}deg)`;
+    }
+  }
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let frame = 0, seen = true;
+  function loop(ms) {
+    sway(ms);
+    frame = requestAnimationFrame(loop);
+  }
+  // Only spend effort while the leaves can be seen.
+  function check() {
+    const go = seen && light > 0 && !still.matches;
+    if (go && !frame) frame = requestAnimationFrame(loop);
+    if (!go && frame) frame = cancelAnimationFrame(frame) || 0;
+  }
+  new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; check(); }).observe(corner);
+  still.addEventListener('change', check);
+
+  async function listen() {
+    try {
+      const now = await (await fetch('/wind')).json();
+      if (![now.speed, now.gust, now.from].every(Number.isFinite)) return;
+      wind = now;
+      if (light === 0 || still.matches) return;
+      let note = document.getElementById('wind');
+      if (!note) {
+        note = document.createElement('p');
+        note.id = 'wind';
+        note.className = 'changed';
+        document.querySelector('footer').append(note);
+      }
+      note.innerHTML = `The leaves are moving with the wind in Ithaca, ${Math.round(wind.speed)} mph right now (from <a href="https://open-meteo.com/">Open-Meteo</a>)`;
+    } catch { /* no wind to be had: keep the breeze */ }
+  }
+
+  const refresh = () => { draw(); check(); };
+  refresh();
+  listen();
+  setInterval(refresh, 60000);
+  setInterval(listen, 900000);
+  document.addEventListener('visibilitychange', refresh);
 })();

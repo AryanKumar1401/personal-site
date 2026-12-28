@@ -13,7 +13,8 @@ latest commit message, so write that message for visitors to read.
 - `404.html`: shown for wrong addresses
 - `style.css`: all the styling
 - `piano.js`: the playable piano in the intro
-- `leaves.js`: the leaf shadows that follow the sun (add `?hour=15` to see another time)
+- `leaves.js`: the leaf shadows, which follow the sun and the wind (add `?hour=15` to see another time)
+- `functions/wind.js`: gets the wind in Ithaca from [Open-Meteo](https://open-meteo.com/)
 - `build.sh`: fills in the "Last changed" line when the site goes live
 
 The font is [Figtree](fonts/LICENSE.txt), used under the SIL Open Font License.
