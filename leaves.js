@@ -1,5 +1,6 @@
 // Faint shadows of leaves in the top corner. They lean with the visitor's sun, move in a
-// made-up wind, and are gone at night. The visitor's place is guessed from their time
+// made-up wind, and are gone at night. Brush
+// past them and they rustle; flick them and a leaf comes loose. The visitor's place is guessed from their time
 // zone, so nothing is asked for or sent.
 // Add ?hour=15 to the address to see another time of day.
 (() => {
@@ -18,7 +19,7 @@
       stem += `L${x.toFixed(1)} ${y.toFixed(1)}`;
       const size = leaf * random(0.55, 1.2) * (1 - 0.35 * n / steps), half = size * random(0.13, 0.31);
       const turn = angle + (n === steps ? 0 : (random(0, 1) < 0.5 ? 1 : -1) * random(12, 80));
-      leaves += `<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn.toFixed(0)})" d="M0 0C${(size * 0.25).toFixed(1)} ${(-half * 1.5).toFixed(1)} ${(size * 0.7).toFixed(1)} ${(-half).toFixed(1)} ${size.toFixed(1)} 0C${(size * 0.7).toFixed(1)} ${half.toFixed(1)} ${(size * 0.25).toFixed(1)} ${(half * 1.5).toFixed(1)} 0 0"/>`;
+      leaves += `<path class="leaf" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn.toFixed(0)})" d="M0 0C${(size * 0.25).toFixed(1)} ${(-half * 1.5).toFixed(1)} ${(size * 0.7).toFixed(1)} ${(-half).toFixed(1)} ${size.toFixed(1)} 0C${(size * 0.7).toFixed(1)} ${half.toFixed(1)} ${(size * 0.25).toFixed(1)} ${(half * 1.5).toFixed(1)} 0 0"/>`;
     }
     return `<path d="${stem}" fill="none" stroke="currentColor" stroke-width="${(leaf * 0.07).toFixed(1)}"/>${leaves}`;
   }
@@ -79,6 +80,91 @@
     speed: 0,
   }));
 
+  // Where every leaf hangs, in page coordinates, to know which ones a hand is touching.
+  let leaves = [], scale = 1;
+  function measure() {
+    const box = tree.getBoundingClientRect();
+    scale = tree.offsetWidth / 500;
+    leaves = twigs.flatMap((twig) => {
+      const [px, py] = getComputedStyle(twig.el).transformOrigin.split(' ').map(parseFloat);
+      const near = twig.el.classList.contains('near');
+      return [...twig.el.querySelectorAll('.leaf')].map((el) => {
+        const b = el.getBoundingClientRect();
+        el.dataset.rest = el.dataset.rest || el.getAttribute('transform');
+        return {
+          el, twig, near, wobble: 0, since: 0,
+          x: b.left + b.width / 2 + scrollX, y: b.top + b.height / 2 + scrollY,
+          px: box.right - tree.offsetWidth + px + scrollX, py: tree.offsetTop + py,
+        };
+      });
+    });
+  }
+
+  // A hand moving at (vx, vy) pixels a second swings each twig it touches around its joint.
+  const loose = [];
+  let lastLoose = 0;
+  function brush(x, y, vx, vy) {
+    if (!light || still.matches) return;
+    const speed = Math.hypot(vx, vy), reach = 26 + 26 * scale;
+    const touched = leaves.filter((leaf) => Math.hypot(leaf.x - x, leaf.y - y) < reach);
+    for (const twig of new Set(touched.map((leaf) => leaf.twig))) {
+      const { px, py } = touched.find((leaf) => leaf.twig === twig);
+      const rx = x - px, ry = y - py;
+      const spin = (rx * vy - ry * vx) / Math.max(rx * rx + ry * ry, 6400) / rad;
+      twig.speed = clamp(twig.speed + clamp(spin, -300, 300) * 0.24, -120, 120);
+    }
+    for (const leaf of touched) if (leaf.near) leaf.wobble = Math.max(leaf.wobble, clamp(speed / 45, 5, 24));
+    const now = performance.now();
+    const ready = touched.filter((leaf) => leaf.near && leaf.el.style.opacity !== '0');
+    if (speed > 750 && ready.length && loose.length < 6 && now - lastLoose > 350) {
+      lastLoose = now;
+      drop(ready[Math.floor(Math.random() * ready.length)], vx, vy);
+    }
+  }
+
+  function drop(leaf, vx, vy) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const size = 140 * scale;
+    el.setAttribute('class', 'loose');
+    el.setAttribute('viewBox', '-40 -70 140 140');
+    el.setAttribute('width', size);
+    el.setAttribute('height', size);
+    el.innerHTML = `<path d="${leaf.el.getAttribute('d')}"/>`;
+    corner.append(el);
+    loose.push({ el, x: leaf.x - size / 2, y: leaf.y - size / 2, vx: clamp(vx * 0.12, -170, 170), vy: clamp(vy * 0.08, -90, 60), age: Math.random() * 3, turn: Math.random() * 360 });
+    leaf.el.style.opacity = 0;
+    setTimeout(() => { leaf.el.style.opacity = ''; }, 15000); // it grows back
+  }
+
+  function fall(step) {
+    for (const leaf of [...loose]) {
+      leaf.age += step;
+      // It slips from side to side, dropping faster in the middle of each swing.
+      const slip = Math.cos(leaf.age * 2.2);
+      leaf.vx += (slip * 75 - 14 - leaf.vx) * 1.6 * step;
+      leaf.vy += (52 + 45 * Math.abs(slip) - leaf.vy) * 1.8 * step;
+      leaf.x += leaf.vx * step;
+      leaf.y += leaf.vy * step;
+      leaf.turn += (leaf.vx * 0.9 + 12) * step;
+      leaf.el.style.transform = `translate(${leaf.x.toFixed(1)}px, ${leaf.y.toFixed(1)}px) rotate(${leaf.turn.toFixed(1)}deg)`;
+      if (leaf.y > scrollY + innerHeight + 40 || leaf.y > corner.offsetHeight || leaf.y < scrollY - 400) {
+        leaf.el.remove();
+        loose.splice(loose.indexOf(leaf), 1);
+      }
+    }
+  }
+
+  function rustle(t, step) {
+    for (const leaf of leaves) {
+      if (!leaf.wobble) continue;
+      leaf.since += step;
+      leaf.wobble *= Math.exp(-3.2 * step);
+      if (leaf.wobble < 0.4) leaf.wobble = leaf.since = 0;
+      const turn = Math.sin(leaf.since * 24 + leaf.x) * leaf.wobble;
+      leaf.el.setAttribute('transform', `${leaf.el.dataset.rest} rotate(${turn.toFixed(1)})`);
+    }
+  }
+
   let before = 0;
   function sway(ms) {
     const step = clamp((ms - before) / 1000, 0, 0.05);
@@ -90,9 +176,11 @@
       const flutter = Math.sin(t * 2.1 + twig.phase) * 0.5 + Math.sin(t * 3.7 * twig.give + twig.phase * 2) * 0.35 + Math.sin(t * 7.9 + twig.phase * 3) * 0.2 * wind;
       const target = -wind * 7.5 + flutter * (0.45 + wind * 2.6);
       twig.speed += ((target * twig.give - twig.bend) * 14 - twig.speed * 3.2) * step;
-      twig.bend += twig.speed * step;
+      twig.bend = clamp(twig.bend + twig.speed * step, -17, 17);
       twig.el.style.transform = `rotate(${twig.bend.toFixed(3)}deg)`;
     }
+    rustle(t, step);
+    fall(step);
   }
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -100,17 +188,31 @@
   function loop(ms) {
     sway(ms);
     frame = requestAnimationFrame(loop);
+    if (!seen) check();
   }
   // Only spend effort while the leaves can be seen.
   function check() {
-    const go = seen && light > 0 && !still.matches;
+    const go = (seen || loose.length > 0) && light > 0 && !still.matches;
     if (go && !frame) frame = requestAnimationFrame(loop);
     if (!go && frame) frame = cancelAnimationFrame(frame) || 0;
   }
-  new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; check(); }).observe(corner);
+  new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; check(); }).observe(tree);
   still.addEventListener('change', check);
 
-  const refresh = () => { draw(); check(); };
+  let hand = null;
+  function follow(point, time) {
+    const gap = (time - (hand ? hand.time : 0)) / 1000;
+    if (hand && gap < 0.004) return;
+    if (hand && gap < 0.12) brush(point.pageX, point.pageY, (point.clientX - hand.x) / gap, (point.clientY - hand.y) / gap);
+    hand = { x: point.clientX, y: point.clientY, time };
+  }
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') follow(e, e.timeStamp); }, { passive: true });
+  addEventListener('touchmove', (e) => follow(e.touches[0], e.timeStamp), { passive: true });
+  addEventListener('touchstart', (e) => { hand = null; brush(e.touches[0].pageX, e.touches[0].pageY, 0, 420); }, { passive: true });
+
+  const refresh = () => { draw(); measure(); check(); };
+  addEventListener('resize', measure);
+  addEventListener('load', measure);
   refresh();
   setInterval(refresh, 60000);
   document.addEventListener('visibilitychange', refresh);
