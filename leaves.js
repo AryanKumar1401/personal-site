@@ -1,6 +1,6 @@
-// Faint shadows of leaves in the top corner. They lean with the visitor's sun, move with
-// the wind in Ithaca, and are gone at night. The visitor's place is guessed from their
-// time zone, so nothing is asked for or sent.
+// Faint shadows of leaves in the top corner. They lean with the visitor's sun, move in a
+// made-up wind, and are gone at night. The visitor's place is guessed from their time
+// zone, so nothing is asked for or sent.
 // Add ?hour=15 to the address to see another time of day.
 (() => {
   // The same "random" numbers every time, so the tree never changes shape.
@@ -65,19 +65,33 @@
     tree.style.transform = `rotate(${(clamp(angle / 75, -1, 1) * 9).toFixed(1)}deg) scaleY(${clamp(1.25 - height / 160, 0.8, 1.2).toFixed(2)})`;
   }
 
-  // A light breeze until the real wind arrives, in miles an hour and degrees.
-  let wind = { speed: 5, gust: 8, from: 270 };
-  const twigs = [...tree.children].map((el, i) => ({ el, phase: i * 1.7, give: 0.8 + (i * 0.37) % 0.6 }));
+  // Wind strength from 0 to about 1: mostly a light breeze, with gusts that arrive
+  // quickly, settle slowly, and never repeat at even intervals.
+  const wave = (t, n) => Math.sin(t * 0.31 + n) + Math.sin(t * 0.173 + n * 2.3) + Math.sin(t * 0.067 + n * 4.1);
+  const gust = (t) => clamp(wave(t, 1) / 3 + 0.32, 0, 1) ** 1.5;
 
+  const twigs = [...tree.children].map((el, i) => ({
+    el,
+    phase: i * 2.4,
+    give: 0.75 + (i * 0.37) % 0.6,              // some bend more than others
+    delay: i * 0.13,                           // a gust reaches each one in turn
+    bend: 0,
+    speed: 0,
+  }));
+
+  let before = 0;
   function sway(ms) {
+    const step = clamp((ms - before) / 1000, 0, 0.05);
     const t = ms / 1000;
-    // Gusts come and go: slow waves that rarely peak together.
-    const rise = clamp(0.5 + 0.35 * Math.sin(t * 0.43) + 0.3 * Math.sin(t * 0.19 + 2) + 0.2 * Math.sin(t * 0.97 + 1), 0, 1) ** 1.6;
-    const push = clamp((wind.speed + (wind.gust - wind.speed) * rise) / 25, 0.06, 1.5);
-    const lean = clamp(Math.sin(wind.from * rad) * 1.4, -1, 1) * push * 4 * (0.4 + 0.6 * rise);
-    for (const { el, phase, give } of twigs) {
-      const swing = Math.sin(t * 0.9 + phase) * 0.7 + Math.sin(t * (1.7 + give) + phase * 2) * 0.3 + Math.sin(t * 5.3 * give + phase) * 0.16 * push;
-      el.style.transform = `rotate(${(give * (lean + swing * (0.35 + push * 3.2))).toFixed(3)}deg)`;
+    before = ms;
+    for (const twig of twigs) {
+      const wind = gust(t - twig.delay);
+      // The wind pushes, the twig springs back, and it overshoots a little on the way.
+      const flutter = Math.sin(t * 2.1 + twig.phase) * 0.5 + Math.sin(t * 3.7 * twig.give + twig.phase * 2) * 0.35 + Math.sin(t * 7.9 + twig.phase * 3) * 0.2 * wind;
+      const target = -wind * 7.5 + flutter * (0.45 + wind * 2.6);
+      twig.speed += ((target * twig.give - twig.bend) * 14 - twig.speed * 3.2) * step;
+      twig.bend += twig.speed * step;
+      twig.el.style.transform = `rotate(${twig.bend.toFixed(3)}deg)`;
     }
   }
 
@@ -96,27 +110,8 @@
   new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; check(); }).observe(corner);
   still.addEventListener('change', check);
 
-  async function listen() {
-    try {
-      const now = await (await fetch('/wind')).json();
-      if (![now.speed, now.gust, now.from].every(Number.isFinite)) return;
-      wind = now;
-      if (light === 0 || still.matches) return;
-      let note = document.getElementById('wind');
-      if (!note) {
-        note = document.createElement('p');
-        note.id = 'wind';
-        note.className = 'changed';
-        document.querySelector('footer').append(note);
-      }
-      note.innerHTML = `The leaves are moving with the wind in Ithaca, ${Math.round(wind.speed)} mph right now (from <a href="https://open-meteo.com/">Open-Meteo</a>)`;
-    } catch { /* no wind to be had: keep the breeze */ }
-  }
-
   const refresh = () => { draw(); check(); };
   refresh();
-  listen();
   setInterval(refresh, 60000);
-  setInterval(listen, 900000);
   document.addEventListener('visibilitychange', refresh);
 })();
