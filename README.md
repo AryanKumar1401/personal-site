@@ -5,8 +5,8 @@ My personal website: https://aryankumar.pages.dev
 Plain HTML, CSS and a little JavaScript, with nothing to install. Open `index.html` to view it.
 Pushing to `main` updates the live site through Cloudflare Pages.
 
-The "Last changed" line at the bottom of each page is filled in by `build.sh` from the
-latest commit message, so write that message for visitors to read.
+The "Last changed" line at the bottom of each page is filled in by `build.sh` with the
+date of the latest commit.
 
 - `index.html`: about, work and projects
 - `links.html`: things I've found on the internet
