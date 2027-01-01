@@ -14,6 +14,7 @@ date of the latest commit.
 - `style.css`: all the styling
 - `piano.js`: the playable piano in the intro
 - `leaves.js`: the leaf shadows, which follow the sun and move in the wind (add `?hour=15` to see another time)
+- `rings.js`: the tree rings in the side margins, which color in near the cursor
 - `build.sh`: fills in the "Last changed" line when the site goes live
 
 The font is [Figtree](fonts/LICENSE.txt), used under the SIL Open Font License.
